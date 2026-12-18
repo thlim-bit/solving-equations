@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Math Workspace: Equations & Inequalities</title>
+  <title>Math Workspace: Equations, Inequalities & Progressions</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -15,6 +15,9 @@
 
   <!-- Font Awesome Icons -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+
+  <!-- html2canvas for capturing the entire screen/worksheet as an image -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 
   <style>
     @media print {
@@ -31,6 +34,13 @@
         linear-gradient(to right, rgba(226, 232, 240, 0.7) 1px, transparent 1px),
         linear-gradient(to bottom, rgba(226, 232, 240, 0.7) 1px, transparent 1px);
     }
+    /* Custom highlight for selected self-evaluation option */
+    .self-eval-label:has(input:checked) {
+      border-color: #4f46e5;
+      background-color: #eef2ff;
+      color: #312e81;
+      font-weight: 600;
+    }
   </style>
 </head>
 <body class="bg-slate-100 min-h-screen font-sans text-slate-800 pb-16">
@@ -42,69 +52,105 @@
           <i class="fa-solid fa-square-root-variable text-xl"></i>
         </div>
         <div>
-          <h1 class="text-xl font-bold tracking-tight">Math Workspace: Equations & Inequalities</h1>
+          <h1 class="text-xl font-bold tracking-tight">Math Workspace: Equations, Inequalities &amp; Progressions</h1>
           <p class="text-xs text-slate-400">AI-Powered Algebraic Evaluation Space</p>
         </div>
       </div>
 
       <div class="flex items-center gap-3 w-full md:w-auto justify-end flex-wrap">
-        <input id="student-name" type="text" placeholder="Student Name..." class="px-3 py-1.5 text-sm bg-slate-800 text-slate-100 border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-36 md:w-44" />
+        <input id="student-name" type="text" placeholder="Student Name..." oninput="syncStudentName(this.value)" class="px-3 py-1.5 text-sm bg-slate-800 text-slate-100 border border-slate-700 rounded-md focus:outline-none focus:ring-2 focus:ring-indigo-500 w-36 md:w-44" />
         
         <button onclick="randomizeAllQuestions()" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-md text-sm font-medium transition flex items-center gap-1.5 shadow-sm">
           <i class="fa-solid fa-dice text-sm"></i> Randomize Questions
         </button>
 
-        <button onclick="window.print()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md text-sm font-medium transition flex items-center gap-1.5 shadow-sm">
-          <i class="fa-solid fa-print"></i> Print
+        <button id="print-page-btn" onclick="downloadEntirePage()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-md text-sm font-medium transition flex items-center gap-1.5 shadow-sm disabled:opacity-60 disabled:cursor-wait">
+          <i id="print-btn-icon" class="fa-solid fa-download"></i> <span id="print-btn-text">Print Entire Screen</span>
         </button>
-
-        <div class="bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-md text-xs font-mono text-emerald-400 flex items-center gap-2">
-          <span>Total Score:</span>
-          <span id="total-score-display" class="font-bold text-sm text-white">0 / 25</span>
-        </div>
       </div>
     </div>
   </header>
 
-  <div class="max-w-6xl mx-auto px-4 mt-6">
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-      <div>
-        <span class="inline-block px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-indigo-700 bg-indigo-50 rounded-full mb-2">AI-Evaluated Practice Worksheet</span>
-        <h2 class="text-2xl font-bold text-slate-900">Equations & Inequalities Workspace</h2>
-        <p class="text-slate-600 text-sm mt-1">Annotate your working directly on the canvas or upload a photo. The AI will strict-grade your steps.</p>
-      </div>
-      <div class="hidden print:block text-right text-xs text-slate-700 space-y-1">
-        <p class="font-bold text-sm text-slate-900">Student: ______________________</p>
-        <p>Date: ________________________</p>
-        <p>Total Score: ______ / 25 Marks</p>
-      </div>
-    </div>
+  <!-- Toast Message Box (replaces alert) -->
+  <div id="toast-message" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-sm px-4 py-3 rounded-lg shadow-lg border border-slate-700 flex items-center gap-2 transition-opacity duration-300">
+    <i class="fa-solid fa-circle-info text-indigo-400"></i>
+    <span id="toast-text"></span>
   </div>
 
-  <main class="max-w-6xl mx-auto px-4 mt-8 space-y-8" id="questions-container">
-    <!-- Questions dynamically injected here -->
-  </main>
+  <!-- Capturable Workspace Wrapper -->
+  <div id="capture-area" class="bg-slate-100 pb-8">
+    <div class="max-w-6xl mx-auto px-4 pt-6">
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+        <div>
+          <span class="inline-block px-2.5 py-1 text-xs font-semibold uppercase tracking-wider text-indigo-700 bg-indigo-50 rounded-full mb-2">AI-Evaluated Practice Worksheet</span>
+          <h2 class="text-2xl font-bold text-slate-900">Equations, Inequalities &amp; Progressions</h2>
+          <p class="text-slate-600 text-sm mt-1">Annotate your working directly on the canvas or upload a photo. Complete the self-evaluation under each question.</p>
+        </div>
+        <div class="text-left md:text-right text-xs text-slate-700 space-y-1 bg-slate-50 px-4 py-2.5 rounded-lg border border-slate-200">
+          <p class="font-bold text-sm text-slate-900">Student: <span id="display-student-name" class="font-normal text-slate-600">______________________</span></p>
+          <p>Date: <span id="display-date" class="text-slate-600">________________________</span></p>
+        </div>
+      </div>
+    </div>
+
+    <main class="max-w-6xl mx-auto px-4 mt-8 space-y-8" id="questions-container">
+      <!-- Questions dynamically injected here -->
+    </main>
+  </div>
 
   <script>
     let questionsData = [];
     const canvases = {};
     const ctxs = {};
     const states = {};
-    const questionScores = {};
+
+    function showToast(message) {
+      const toast = document.getElementById('toast-message');
+      const toastText = document.getElementById('toast-text');
+      if (!toast || !toastText) return;
+      toastText.textContent = message;
+      toast.classList.remove('hidden');
+      clearTimeout(toast._timer);
+      toast._timer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 3500);
+    }
+
+    function syncStudentName(val) {
+      const display = document.getElementById('display-student-name');
+      if (display) {
+        display.textContent = val.trim() ? val.trim() : '______________________';
+      }
+    }
 
     function randInt(min, max) {
       return Math.floor(Math.random() * (max - min + 1)) + min;
     }
 
-    function generateQuestions() {
-      // Q1: Rational Equation
-      const q1A = randInt(4, 7);
-      const q1B = randInt(1, 5);
-      const q1C = randInt(2, 4);
-      const q1D = randInt(1, 4);
-      const q1E = randInt(2, 4);
+    function randNonZero(min, max) {
+      let val = 0;
+      while (val === 0) val = randInt(min, max);
+      return val;
+    }
 
-      // Q2: Quadratic Equation
+    function generateQuestions() {
+      // Q1: Rational Equation (Guaranteed unique solution: q1A != q1E * q1C and denominator != 0)
+      let q1A, q1B, q1C, q1D, q1E, q1Sol;
+      do {
+        q1A = randInt(4, 9);
+        q1B = randInt(1, 7);
+        q1C = randInt(1, 3);
+        q1D = randInt(1, 5);
+        q1E = randInt(2, 5);
+        const denom = q1A - q1E * q1C;
+        if (denom !== 0) {
+          q1Sol = (q1B - q1E * q1D) / denom;
+        } else {
+          q1Sol = null;
+        }
+      } while (q1Sol === null || Math.abs(q1C * q1Sol - q1D) < 1e-6);
+
+      // Q2: Quadratic Equation (Two distinct real roots)
       const useDecimals = Math.random() > 0.5;
       let q2Text = "";
       if (useDecimals) {
@@ -112,13 +158,13 @@
         const r2 = randInt(1, 15) * 0.1;
         const bCoeff = (-(r1 + r2)).toFixed(2);
         const cCoeff = (r1 * r2).toFixed(2);
-        const bSign = bCoeff >= 0 ? `+ ${bCoeff}` : `- ${Math.abs(bCoeff)}`;
-        const cSign = cCoeff >= 0 ? `+ ${cCoeff}` : `- ${Math.abs(cCoeff)}`;
+        const bSign = parseFloat(bCoeff) >= 0 ? `+ ${bCoeff}` : `- ${Math.abs(parseFloat(bCoeff)).toFixed(2)}`;
+        const cSign = parseFloat(cCoeff) >= 0 ? `+ ${cCoeff}` : `- ${Math.abs(parseFloat(cCoeff)).toFixed(2)}`;
         q2Text = `Solve the quadratic equation with decimals:<br/><div class="my-2 text-center text-lg font-semibold">$0.01x^2 ${bSign}x ${cSign} = 0$</div>`;
       } else {
         const r1 = randInt(-8, 8);
         let r2 = randInt(-8, 8);
-        if (r1 === r2) r2 += 2;
+        while (r1 === r2) r2 = randInt(-8, 8);
         const bCoeff = -(r1 + r2);
         const cCoeff = r1 * r2;
         const bSign = bCoeff >= 0 ? `+ ${bCoeff}` : `- ${Math.abs(bCoeff)}`;
@@ -126,35 +172,70 @@
         q2Text = `Solve the quadratic equation by factoring or using the quadratic formula:<br/><div class="my-2 text-center text-lg font-semibold">$x^2 ${bSign}x ${cSign} = 0$</div>`;
       }
 
-      // Q3: Algebraic Fraction Equation
-      const q3A = randInt(2, 4);
-      const q3B = randInt(1, 5);
-      const q3C = randInt(1, 3);
-      const q3D = randInt(1, 4);
+      // Q3: Algebraic Fraction Equation (Guaranteed real distinct roots, no zero denominators)
+      let q3A, q3B, q3C, q3D;
+      do {
+        q3A = randInt(2, 5);
+        q3B = randInt(1, 6);
+        q3C = randInt(1, 4);
+        q3D = randInt(1, 5);
+        const QA = q3A - 1;
+        const QB = q3B - q3C + q3D;
+        const QC = q3C * q3D;
+        const disc = QB * QB - 4 * QA * QC;
+        if (disc > 0 && QA !== 0) break;
+      } while (true);
 
-      // Q4: Fractional Linear Inequality
-      const q4A = randInt(3, 6);
-      const q4B = randInt(1, 5);
-      const q4C = 4;
-      const q4D = randInt(1, 2);
-      const q4E = randInt(2, 6);
-      const q4F = 2;
+      // Q4: Fractional Linear Inequality (Guaranteed unique x coefficient != 0)
+      let q4A, q4B, q4C, q4D, q4E, q4F;
+      do {
+        q4A = randInt(3, 7);
+        q4B = randInt(1, 6);
+        q4C = 4;
+        q4D = randInt(1, 3);
+        q4E = randInt(2, 7);
+        q4F = 2;
+      } while (q4A === 2 * q4D);
 
-      // Q5: Compound Linear Inequality
-      const q5L = randInt(-8, -3);
-      const q5A = randInt(2, 4);
-      const q5B = randInt(1, 5);
-      const q5R = randInt(7, 15);
+      // Q5: Compound Linear Inequality (Guaranteed q5L < q5R)
+      const q5L = randInt(-10, -2);
+      const q5A = randInt(2, 5);
+      const q5B = randInt(1, 6);
+      const q5R = randInt(8, 18);
 
-      // Q6: Quadratic Inequality
-      const rA = randInt(-5, -2);
-      const rB = randInt(3, 7);
+      // Q6: Quadratic Inequality (Guaranteed two distinct integer roots)
+      const rA = randInt(-6, -1);
+      const rB = randInt(2, 8);
       const q6B = -(rA + rB);
       const q6C = rA * rB;
       const b6Sign = q6B >= 0 ? `+ ${q6B}` : `- ${Math.abs(q6B)}`;
       const c6Sign = q6C >= 0 ? `+ ${q6C}` : `- ${Math.abs(q6C)}`;
       const isLessEqual = Math.random() > 0.5;
       const opStr = isLessEqual ? `\\le 0` : `> 0`;
+
+      // Q7: Arithmetic Progression (AP) - Finding the n-th term
+      const apA = randInt(-10, 20);
+      const apD = randNonZero(-6, 9);
+      const apN = randInt(10, 25);
+      const apTerm2 = apA + apD;
+      const apTerm3 = apA + 2 * apD;
+
+      // Q8: Arithmetic Progression (AP) - Sum of first n terms
+      const apSumA = randInt(2, 15);
+      const apSumD = randInt(2, 8);
+      const apSumN = randInt(12, 30);
+
+      // Q9: Geometric Progression (GP) - Finding the n-th term
+      const gpA = randInt(2, 8);
+      const gpR = randInt(2, 4);
+      const gpN = randInt(5, 8);
+      const gpT2 = gpA * gpR;
+      const gpT3 = gpA * gpR * gpR;
+
+      // Q10: Geometric Progression (GP) - Sum of first n terms
+      const gpSumA = randInt(2, 10);
+      const gpSumR = randInt(2, 3);
+      const gpSumN = randInt(5, 7);
 
       questionsData = [
         {
@@ -186,6 +267,30 @@
           id: 6, category: "Part B: Linear & Quadratic Inequalities", title: "Question 6 • Quadratic Inequality", marks: 5, color: "emerald",
           text: `Solve the quadratic inequality:<br/><div class="my-2 text-center text-lg font-semibold">$x^2 ${b6Sign}x ${c6Sign} ${opStr}$</div>`,
           hint: `<p><strong>Hint 1:</strong> First solve the related equation $x^2 ${b6Sign}x ${c6Sign} = 0$ to find the critical boundaries.</p><p><strong>Hint 2:</strong> Test points on a number line or sketch the parabola to find the valid intervals.</p>`
+        },
+        {
+          id: 7, category: "Part C: Arithmetic & Geometric Progressions", title: "Question 7 • Arithmetic Progression (n-th Term)", marks: 4, color: "purple",
+          text: `An arithmetic progression (AP) is given by: $${apA},\\; ${apTerm2},\\; ${apTerm3},\\; \\dots$<br/>
+                Using the formula $T_n = a + (n - 1)d$, find the <strong>$${apN}^{\\text{th}}$ term</strong> ($T_{${apN}}$) of the progression.`,
+          hint: `<p><strong>Formula:</strong> $T_n = a + (n - 1)d$</p><p><strong>Hint:</strong> Identify the first term $a = ${apA}$, common difference $d = ${apTerm2} - (${apA}) = ${apD}$, and $n = ${apN}$.</p>`
+        },
+        {
+          id: 8, category: "Part C: Arithmetic & Geometric Progressions", title: "Question 8 • Arithmetic Progression (Sum of Terms)", marks: 5, color: "purple",
+          text: `Given an arithmetic progression with first term $a = ${apSumA}$ and common difference $d = ${apSumD}$:<br/>
+                Using the formula $S_n = \\frac{n}{2}\\left[2a + (n - 1)d\\right]$, calculate the <strong>sum of the first $${apSumN}$ terms</strong> ($S_{${apSumN}}$).`,
+          hint: `<p><strong>Formula:</strong> $S_n = \\frac{n}{2}\\left[2a + (n - 1)d\\right]$</p><p><strong>Hint:</strong> Substitute $a = ${apSumA}$, $d = ${apSumD}$, and $n = ${apSumN}$ carefully into the formula.</p>`
+        },
+        {
+          id: 9, category: "Part C: Arithmetic & Geometric Progressions", title: "Question 9 • Geometric Progression (n-th Term)", marks: 4, color: "purple",
+          text: `A geometric progression (GP) is given by: $${gpA},\\; ${gpT2},\\; ${gpT3},\\; \\dots$<br/>
+                Using the formula $T_n = ar^{n-1}$, find the <strong>$${gpN}^{\\text{th}}$ term</strong> ($T_{${gpN}}$) of the progression.`,
+          hint: `<p><strong>Formula:</strong> $T_n = ar^{n-1}$</p><p><strong>Hint:</strong> Identify the first term $a = ${gpA}$, common ratio $r = \\frac{${gpT2}}{${gpA}} = ${gpR}$, and $n = ${gpN}$.</p>`
+        },
+        {
+          id: 10, category: "Part C: Arithmetic & Geometric Progressions", title: "Question 10 • Geometric Progression (Sum of Terms)", marks: 5, color: "purple",
+          text: `A geometric progression has first term $a = ${gpSumA}$ and common ratio $r = ${gpSumR}$.<br/>
+                Using the formula $S_n = \\frac{a(r^n - 1)}{r - 1}$ (for $r \\ne 1$), calculate the <strong>sum of the first $${gpSumN}$ terms</strong> ($S_{${gpSumN}}$).`,
+          hint: `<p><strong>Formula:</strong> $S_n = \\frac{a(r^n - 1)}{r - 1}$</p><p><strong>Hint:</strong> First compute $${gpSumR}^{${gpSumN}}$, then subtract $1$, multiply by $${gpSumA}$, and divide by $(${gpSumR} - 1)$.</p>`
         }
       ];
     }
@@ -198,12 +303,13 @@
       questionsData.forEach((q) => {
         if (q.category !== currentCategory) {
           currentCategory = q.category;
+          const badge = q.id <= 3 ? 'A' : (q.id <= 6 ? 'B' : 'C');
           const sectionHeader = document.createElement('div');
           sectionHeader.className = "border-b border-slate-300 pb-2 mt-6";
           sectionHeader.innerHTML = `
             <h3 class="text-lg font-bold text-slate-800 uppercase tracking-wide flex items-center gap-2">
               <span class="w-6 h-6 rounded-full bg-${q.color}-600 text-white text-xs flex items-center justify-center font-bold">
-                ${q.id <= 3 ? 'A' : 'B'}
+                ${badge}
               </span>
               ${q.category}
             </h3>
@@ -221,7 +327,6 @@
                 ${q.text}
               </div>
             </div>
-            <span class="text-xs font-bold bg-${q.color}-100 text-${q.color}-800 px-2.5 py-1 rounded-md shrink-0">[ ${q.marks} Marks ]</span>
           </div>
 
           <div class="p-5 space-y-4">
@@ -302,6 +407,23 @@
               </div>
             </div>
 
+            <!-- Self-Evaluation Section -->
+            <div class="mt-4 p-4 bg-slate-50 rounded-lg border border-slate-200">
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-600 mb-3 flex items-center gap-1.5">
+                <i class="fa-solid fa-clipboard-check text-indigo-600"></i> Self-Evaluation
+              </p>
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                <label class="self-eval-label flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 bg-white cursor-pointer hover:border-indigo-300 transition text-sm text-slate-700">
+                  <input type="radio" name="self-eval-${q.id}" value="a" class="mt-0.5 accent-indigo-600 shrink-0" />
+                  <span><strong>(a)</strong> I arrived at the correct answer independently.</span>
+                </label>
+                <label class="self-eval-label flex items-start gap-2.5 p-2.5 rounded-lg border border-slate-200 bg-white cursor-pointer hover:border-indigo-300 transition text-sm text-slate-700">
+                  <input type="radio" name="self-eval-${q.id}" value="b" class="mt-0.5 accent-indigo-600 shrink-0" />
+                  <span><strong>(b)</strong> I arrived at the answer with support (e.g., teacher, peer, or AI).</span>
+                </label>
+              </div>
+            </div>
+
             <div class="pt-2 flex flex-col md:flex-row items-stretch md:items-center justify-end gap-3 border-t border-slate-200 no-print">
               <button onclick="toggleHint(${q.id})" class="text-xs font-bold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-lg border border-amber-200 flex items-center justify-center gap-1.5 focus:outline-none transition">
                 <i id="hint-icon-${q.id}" class="fa-solid fa-lightbulb text-amber-500 text-[12px]"></i>
@@ -326,6 +448,7 @@
           {left: '$$', right: '$$', display: true},
           {left: '$', right: '$', display: false}
         ],
+        ignoredClasses: ['katex-ignore'],
         throwOnError: false
       });
     }
@@ -484,12 +607,6 @@
       if (canvas && ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
 
-    function updateTotalScore() {
-      let scoreSum = 0;
-      Object.values(questionScores).forEach(s => scoreSum += s);
-      document.getElementById('total-score-display').innerText = `${scoreSum} / 25`;
-    }
-
     function toggleHint(id) {
       const hintBox = document.getElementById(`hint-box-${id}`);
       const icon = document.getElementById(`hint-icon-${id}`);
@@ -508,14 +625,69 @@
       }
     }
 
+    async function downloadEntirePage() {
+      const btn = document.getElementById('print-page-btn');
+      const icon = document.getElementById('print-btn-icon');
+      const text = document.getElementById('print-btn-text');
+      const captureArea = document.getElementById('capture-area');
+
+      if (!captureArea || typeof html2canvas === 'undefined') {
+        showToast('Image capture library failed to load. Please refresh and try again.');
+        return;
+      }
+
+      btn.disabled = true;
+      icon.className = 'fa-solid fa-spinner fa-spin';
+      text.textContent = 'Generating Image...';
+
+      const noPrintEls = captureArea.querySelectorAll('.no-print');
+      noPrintEls.forEach(el => el.classList.add('hidden'));
+
+      try {
+        const canvas = await html2canvas(captureArea, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#f1f5f9',
+          logging: false
+        });
+
+        const studentInput = document.getElementById('student-name');
+        const safeName = (studentInput && studentInput.value.trim())
+          ? studentInput.value.trim().replace(/[^a-z0-9_-]/gi, '_')
+          : 'student';
+        const dateStamp = new Date().toISOString().slice(0, 10);
+
+        const link = document.createElement('a');
+        link.download = `equations-worksheet-${safeName}-${dateStamp}.png`;
+        link.href = canvas.toDataURL('image/png');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        showToast('Entire screen image downloaded successfully!');
+      } catch (err) {
+        console.error('Capture failed:', err);
+        showToast('Could not generate the page image. Please try again.');
+      } finally {
+        noPrintEls.forEach(el => el.classList.remove('hidden'));
+        btn.disabled = false;
+        icon.className = 'fa-solid fa-download';
+        text.textContent = 'Print Entire Screen';
+      }
+    }
+
     function randomizeAllQuestions() {
       generateQuestions();
       renderQuestions();
-      Object.keys(questionScores).forEach(key => delete questionScores[key]);
-      updateTotalScore();
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+      const dateEl = document.getElementById('display-date');
+      if (dateEl) {
+        dateEl.textContent = new Date().toLocaleDateString('en-GB', {
+          day: '2-digit', month: 'short', year: 'numeric'
+        });
+      }
       randomizeAllQuestions();
     });
   </script>
